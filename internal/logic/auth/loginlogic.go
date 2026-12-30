@@ -30,13 +30,13 @@ func NewLoginLogic(ctx context.Context, svcCtx *svc.ServiceContext) *LoginLogic 
 
 func (l *LoginLogic) Login(req *types.LoginReq) (resp *types.Resp, err error) {
 	resp = &types.Resp{}
-	if l.svcCtx.Config.Auth.AccessSecret != req.SecretKey {
+	if !l.svcCtx.CheckSecret(req.SecretKey) {
 		resp.Code = 401
 		resp.Msg = "无效的secretKey"
 		resp.Data = JwtResponse{Jwt: ""}
 		return resp, errors.New("无效的secretKey")
 	}
-	jwtToken, err := l.getJwtToken(l.svcCtx.Config.Auth.AccessSecret,
+	jwtToken, err := l.getJwtToken(l.svcCtx.CurrentSecretHash(),
 		time.Now().Unix(),
 		l.svcCtx.Config.Auth.AccessExpire,
 	)
