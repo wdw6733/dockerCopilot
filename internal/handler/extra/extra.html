@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DockerCopilot 设置</title>
+<style>body{font-family:system-ui;background:#0f172a;color:#e2e8f0;margin:0;padding:20px}h2{margin:24px 0 8px}input,select,button{padding:8px 12px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;margin:4px}button{background:#0ea5e9;border:0;cursor:pointer}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #1e293b;text-align:left}.run{color:#4ade80}.stop{color:#f87171}pre{background:#020617;padding:12px;overflow:auto;max-height:400px;white-space:pre-wrap}</style></head>
+<body>
+<h1>DockerCopilot 设置</h1>
+<div id="login"><input id="key" type="password" placeholder="登录密钥"><button onclick="login()">登录</button></div>
+<div id="main" style="display:none">
+<h2>修改密码</h2>
+<input id="oldKey" type="password" placeholder="旧密码"><input id="newKey" type="password" placeholder="新密码（>8位非纯数字）">
+<button onclick="changePwd()">修改</button><span id="pwdMsg"></span>
+<h2>主机</h2>
+<select id="hostSel" onchange="loadContainers()"></select>
+<input id="hostName" placeholder="名称 如 oracle"><input id="hostAddr" placeholder="tcp://10.99.29.134:2375" size="28">
+<button onclick="addHost()">添加主机</button><button onclick="delHost()">删除当前主机</button><span id="hostMsg"></span>
+<h2>容器 <button onclick="loadContainers()">刷新</button></h2>
+<table><thead><tr><th>名称</th><th>镜像</th><th>状态</th><th>运行时长</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+<pre id="logs"></pre>
+</div>
+<script>
+let jwt=localStorage.getItem('dc_jwt')||'';
+async function api(path,opt={}){opt.headers={...(opt.headers||{}),'Authorization':'Bearer '+jwt,'Content-Type':'application/json'};const r=await fetch(path,opt);return r.json()}
+async function login(){const fd=new FormData();fd.append('secretKey',document.getElementById('key').value);
+ const r=await fetch('/api/auth',{method:'POST',body:new URLSearchParams(fd)});const d=await r.json();
+ if(d.code===200){jwt=d.data.jwt;localStorage.setItem('dc_jwt',jwt);show()}else alert(d.msg)}
+function show(){document.getElementById('login').style.display='none';document.getElementById('main').style.display='block';loadHosts()}
+async function changePwd(){const d=await api('/api/auth/changePassword',{method:'POST',body:JSON.stringify({oldKey:oldKey.value,newKey:newKey.value})});
+ document.getElementById('pwdMsg').textContent=d.msg;if(d.code===200){localStorage.removeItem('dc_jwt');setTimeout(()=>location.reload(),1500)}}
+async function loadHosts(){const d=await api('/api/hosts');const sel=document.getElementById('hostSel');sel.innerHTML='';
+ (d.data||[]).forEach(h=>{const o=document.createElement('option');o.value=h.name;o.textContent=h.name+' ('+h.host+')';sel.appendChild(o)});loadContainers()}
+async function addHost(){const d=await api('/api/hosts',{method:'POST',body:JSON.stringify({name:hostName.value,host:hostAddr.value})});
+ document.getElementById('hostMsg').textContent=d.msg;loadHosts()}
+async function delHost(){const n=document.getElementById('hostSel').value;if(n==='local')return alert('本机不能删');
+ await api('/api/hosts/'+n,{method:'DELETE'});loadHosts()}
+async function loadContainers(){const n=document.getElementById('hostSel').value;if(!n)return;
+ const d=await api('/api/hosts/'+n+'/containers');const tb=document.getElementById('rows');tb.innerHTML='';
+ if(d.code!==200){tb.innerHTML='<tr><td colspan=5>'+d.msg+'</td></tr>';return}
+ d.data.forEach(c=>{const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${c.name}</td><td>${c.image}</td><td class="${c.state==='running'?'run':'stop'}">${c.state}</td><td>${c.status}</td>
+  <td><button onclick="act('${c.id}','start')">启动</button><button onclick="act('${c.id}','stop')">停止</button>
+  <button onclick="act('${c.id}','restart')">重启</button><button onclick="showLogs('${c.id}')">日志</button></td>`;tb.appendChild(tr)})}
+async function act(id,a){const n=document.getElementById('hostSel').value;const d=await api(`/api/hosts/${n}/container/${id}/${a}`,{method:'POST'});alert(d.msg);loadContainers()}
+async function showLogs(id){const n=document.getElementById('hostSel').value;const d=await api(`/api/hosts/${n}/container/${id}/logs`);
+ document.getElementById('logs').textContent=d.data?d.data.logs:d.msg}
+if(jwt)show();
+</script></body></html>
