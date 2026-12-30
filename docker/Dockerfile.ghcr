@@ -1,0 +1,14 @@
+FROM golang:1.23-alpine AS build
+WORKDIR /src
+COPY . .
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -o /dockerCopilot .
+FROM alpine
+WORKDIR /app
+COPY --from=build /dockerCopilot ./dockerCopilot
+COPY etc/. ./etc
+COPY start.sh ./start.sh
+RUN apk add --no-cache tzdata && chmod +x start.sh dockerCopilot
+ENV secretKey="" DOCKER_HOST="unix:///var/run/docker.sock" BACKUP_DIR="/data/backups" TZ="Asia/Shanghai"
+VOLUME ["/data"]
+CMD ["./start.sh"]
