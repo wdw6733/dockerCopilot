@@ -12,6 +12,7 @@ import (
 
 	"github.com/onlyLTY/dockerCopilot/internal/config"
 	"github.com/onlyLTY/dockerCopilot/internal/handler"
+	"github.com/onlyLTY/dockerCopilot/internal/handler/extra"
 	"github.com/onlyLTY/dockerCopilot/internal/svc"
 	"github.com/onlyLTY/dockerCopilot/internal/utiles"
 	"github.com/robfig/cron/v3"
@@ -62,6 +63,7 @@ func main() {
 		}))
 	defer server.Stop()
 	ctx := svc.NewServiceContext(c)
+	server.Use(ctx.JwtMiddleware())
 
 	// Ensure data directory and config exist (Auto-init)
 	dataDir := "/data/config/image"
@@ -118,6 +120,8 @@ export const customImageLogos = {
 		}
 	})
 	handler.RegisterHandlers(server, ctx)
+	extra.RegisterExtraHandlers(server, ctx)
+	extra.RegisterPage(server)
 	RegisterHandlers(server)
 	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
 	logx.Info("程序版本" + config.Version)
